@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050a1e">
+<title>Yeni Yıl Sayacı 🎄</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #050a1e;
+    color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  #sky { position: fixed; inset: 0; z-index: 0; }
+  main {
+    position: relative;
+    z-index: 1;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2rem;
+    padding: 1.5rem;
+    text-align: center;
+    pointer-events: none;
+  }
+  .greeting {
+    font-size: clamp(1.4rem, 6vw, 2.2rem);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-shadow: 0 0 24px rgba(120, 170, 255, 0.65);
+  }
+  .countdown { display: flex; gap: clamp(0.5rem, 3vw, 1rem); flex-wrap: wrap; justify-content: center; }
+  .box {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 16px;
+    padding: clamp(0.7rem, 3vw, 1.2rem) clamp(0.9rem, 4vw, 1.6rem);
+    min-width: clamp(4.2rem, 20vw, 7rem);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  }
+  .box span {
+    display: block;
+    font-size: clamp(2rem, 11vw, 3.6rem);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .box label {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: clamp(0.65rem, 3vw, 0.85rem);
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: #9db4e8;
+  }
+  .target { color: #9db4e8; font-size: clamp(0.9rem, 4vw, 1.1rem); }
+  #celebration {
+    display: none;
+    font-size: clamp(2rem, 10vw, 3.4rem);
+    font-weight: 900;
+    text-shadow: 0 0 30px rgba(255, 210, 90, 0.8);
+    animation: pulse 1.2s ease-in-out infinite alternate;
+  }
+  #celebration.show { display: block; }
+  @keyframes pulse {
+    from { transform: scale(1); }
+    to { transform: scale(1.06); }
+  }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<main>
+  <p class="greeting">🎄 Yeni Yıl'a Geri Sayım 🎄</p>
+  <div class="countdown" id="countdown">
+    <div class="box"><span id="days">–</span><label>Gün</label></div>
+    <div class="box"><span id="hours">–</span><label>Saat</label></div>
+    <div class="box"><span id="minutes">–</span><label>Dakika</label></div>
+    <div class="box"><span id="seconds">–</span><label>Saniye</label></div>
+  </div>
+  <h1 id="celebration">Yeni Yıl Kutlu Olsun! 🎉</h1>
+  <p class="target" id="target"></p>
+</main>
+<script>
+"use strict";
+
+const canvas = document.getElementById("sky");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0;
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + "px";
+  canvas.style.height = H + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", resize);
+resize();
+
+const flakes = [];
+for (let i = 0; i < 140; i++) {
+  flakes.push({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: 1 + Math.random() * 2.4,
+    speed: 0.4 + Math.random() * 1.1,
+    drift: Math.random() * 0.5 - 0.25,
+    phase: Math.random() * Math.PI * 2
+  });
+}
+
+const rockets = [];
+const particles = [];
+let celebrating = false;
+
+function randomHue() {
+  return Math.floor(Math.random() * 360);
+}
+
+function launchRocket() {
+  rockets.push({
+    x: W * (0.15 + Math.random() * 0.7),
+    y: H + 4,
+    vy: -(8 + Math.random() * 3.5),
+    targetY: H * (0.12 + Math.random() * 0.3),
+    hue: randomHue()
+  });
+}
+
+function explode(x, y, hue) {
+  const count = 70 + Math.floor(Math.random() * 40);
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 1.5 + Math.random() * 5.5;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      hue: hue + (Math.random() * 40 - 20),
+      life: 1,
+      decay: 0.008 + Math.random() * 0.012
+    });
+  }
+}
+
+function scheduleFireworks() {
+  const delay = celebrating ? 350 + Math.random() * 500 : 1800 + Math.random() * 2200;
+  setTimeout(() => {
+    launchRocket();
+    if (celebrating && Math.random() < 0.5) launchRocket();
+    scheduleFireworks();
+  }, delay);
+}
+scheduleFireworks();
+setTimeout(launchRocket, 600);
+setTimeout(launchRocket, 1400);
+
+function drawSnow() {
+  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  for (const f of flakes) {
+    f.phase += 0.01;
+    f.y += f.speed;
+    f.x += f.drift + Math.sin(f.phase) * 0.35;
+    if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; }
+    if (f.x < -6) f.x = W + 6;
+    if (f.x > W + 6) f.x = -6;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawFireworks() {
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i];
+    r.vy += 0.06;
+    r.y += r.vy;
+    r.x += Math.sin(r.y * 0.05) * 0.4;
+    ctx.fillStyle = "hsl(" + r.hue + ", 100%, 75%)";
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    if (r.y <= r.targetY || r.vy >= -1.5) {
+      explode(r.x, r.y, r.hue);
+      rockets.splice(i, 1);
+    }
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.vx *= 0.985;
+    p.vy = p.vy * 0.985 + 0.045;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= p.decay;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.fillStyle = "hsla(" + p.hue + ", 100%, 65%, " + p.life + ")";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 1.6 + p.life * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function frame() {
+  ctx.fillStyle = "rgba(5, 10, 30, 0.32)";
+  ctx.fillRect(0, 0, W, H);
+  drawSnow();
+  drawFireworks();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const els = {
+  days: document.getElementById("days"),
+  hours: document.getElementById("hours"),
+  minutes: document.getElementById("minutes"),
+  seconds: document.getElementById("seconds"),
+  target: document.getElementById("target"),
+  countdown: document.getElementById("countdown"),
+  celebration: document.getElementById("celebration")
+};
+
+function pad(n) {
+  return String(n).padStart(2, "0");
+}
+
+function updateCountdown() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const jan1 = new Date(year, 0, 1);
+  const jan2 = new Date(year, 0, 2);
+
+  if (now >= jan1 && now < jan2) {
+    if (!celebrating) {
+      celebrating = true;
+      els.countdown.style.display = "none";
+      els.celebration.classList.add("show");
+      els.target.textContent = year + " yılı kutlu olsun!";
+    }
+    return;
+  }
+
+  const target = new Date(year + 1, 0, 1, 0, 0, 0);
+  const diff = target - now;
+  els.days.textContent = Math.floor(diff / 86400000);
+  els.hours.textContent = pad(Math.floor(diff / 3600000) % 24);
+  els.minutes.textContent = pad(Math.floor(diff / 60000) % 60);
+  els.seconds.textContent = pad(Math.floor(diff / 1000) % 60);
+  els.target.textContent = "Hedef: " + target.toLocaleDateString("tr-TR", {
+    day: "numeric", month: "long", year: "numeric", weekday: "long"
+  });
+}
+
+updateCountdown();
+setInterval(updateCountdown, 1000);
+</script>
+</body>
+</html>
